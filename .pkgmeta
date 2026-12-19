@@ -1,0 +1,7 @@
+package-as: StealthOnlyBar
+
+# Development-only folders: kept in the repo, left out of the release zip.
+ignore:
+  - art
+  - tests
+  - docs

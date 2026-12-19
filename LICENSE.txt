@@ -1,0 +1,11 @@
+StealthOnlyBar
+Copyright (c) 2026 Amit Reuveni. All rights reserved.
+
+You may download and use this addon for your own personal use in World of Warcraft.
+
+You may not copy, modify, redistribute, re-upload or sell this addon or any part of it,
+in whole or in part, without written permission from the author.
+
+World of Warcraft and Blizzard Entertainment are trademarks or registered trademarks of
+Blizzard Entertainment, Inc. The addon icon is adapted from Blizzard Entertainment game
+artwork. This addon is not affiliated with or endorsed by Blizzard Entertainment.
