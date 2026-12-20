@@ -1,5 +1,20 @@
 # StealthOnlyBar changelog
 
+## 0.4.8
+- Fixed: stealth bar buttons looked pressed but didn't use the action (0.4.7). Blizzard's button
+  art template brings a flyout click script, and it was overriding the secure click. The secure
+  template now comes last, as in Blizzard's own action buttons.
+- The stealth handler now sets key bindings before showing the bar, and the addon no longer hooks
+  the secure bar frame, so no addon code runs inside the secure stealth handler.
+
+## 0.4.7
+- Fixed a Lua error in combat from Blizzard's action buttons ("Secret values are only allowed
+  during untainted execution" in SetCooldown). The stealth bar no longer uses Blizzard's action-bar
+  button, which joined Blizzard's shared action-bar updates and spread taint to Blizzard's own
+  bars. The buttons are now secure click buttons with Blizzard's button art, and the addon updates
+  icons, cooldowns (via duration objects), counts, usability, range and tooltips itself.
+- Empty slots are faded out instead of hidden, which also works in combat.
+
 ## 0.4.6
 - Release preparation: author, license, README and changelog.
 - New addon icon: the Stealth icon tinted violet, with an action-bar mark along the bottom.

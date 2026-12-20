@@ -66,12 +66,9 @@ header:Hide()
 -- Runs in the restricted environment. `...` = state ("on", "off" or "config").
 header:SetAttribute("refresh", [[
 	local state = ...
-	if state == "on" or state == "config" then
-		self:Show()
-	else
-		self:Hide()
-	end
 
+	-- Bindings first: Show/Hide below runs the buttons' own show/hide scripts, and nothing
+	-- after that point should be able to affect the bindings.
 	self:ClearBindings()
 	if state == "on" and self:GetAttribute("takeover") then
 		for i = 1, 12 do
@@ -81,6 +78,12 @@ header:SetAttribute("refresh", [[
 			if k1 then self:SetBindingClick(true, k1, name, "LeftButton") end
 			if k2 then self:SetBindingClick(true, k2, name, "LeftButton") end
 		end
+	end
+
+	if state == "on" or state == "config" then
+		self:Show()
+	else
+		self:Hide()
 	end
 ]])
 
@@ -109,18 +112,230 @@ local function UpdateHotkey(button)
 	end
 end
 
-for i = 1, NUM_BUTTONS do
-	local b = CreateFrame("CheckButton", BUTTON_PREFIX .. i, header, "ActionBarButtonTemplate")
+--[[
+	Why not Blizzard's ActionBarButtonTemplate: it registers every button with Blizzard's
+	shared action-bar event loop. Our buttons are created by addon code, so they're tainted,
+	and in combat that taint reaches Blizzard's own buttons further down the loop. Their
+	cooldown update then fails on secret values ("Secret values are only allowed during
+	untainted execution"). So the buttons here are SecureActionButtonTemplate (the click)
+	plus ActionButtonTemplate (art only; listed first, see CreateButton), and everything they display is updated by this
+	addon's own event frame, using APIs that accept secret values.
+]]
+
+-- Secret-value helpers ----------------------------------------------------------------
+local issecret = issecretvalue or function() return false end
+
+-- A boolean we may branch on, or nil if it's secret (tainted code can't test secrets).
+local function Known(v)
+	if issecret(v) then return nil end
+	return v and true or false
+end
+
+-- Call a widget method, ignoring "secret value" errors on builds that refuse it.
+local function Try(obj, method, ...)
+	local fn = obj and obj[method]
+	if fn then pcall(fn, obj, ...) end
+end
+
+local WHITE = { 1, 1, 1 }
+local UNUSABLE = { 0.4, 0.4, 0.4 }
+local NO_MANA = { 0.5, 0.5, 1.0 }
+local OUT_OF_RANGE = { 1, 0.15, 0.15 }
+
+local function Part(b, key, suffix)
+	return b[key] or _G[b:GetName() .. suffix]
+end
+
+local function CreateButton(i)
+	local name = BUTTON_PREFIX .. i
+	-- Order matters: when templates are combined, the later one's scripts win. ActionButtonTemplate
+	-- inherits FlyoutButtonTemplate, whose OnClick (Flyout_OnClick) only opens spell flyouts. The
+	-- secure template must come last so its OnClick (SecureActionButton_OnClick -> UseAction) wins,
+	-- as in Blizzard's own ActionBarButtonTemplate.
+	local b = CreateFrame("CheckButton", name, header, "ActionButtonTemplate, SecureActionButtonTemplate")
 	b.index = i
-	b:SetID(0) -- ID 0 => Blizzard's mixin reads the explicit "action" attribute
-	-- Key-binding clicks arrive as a down and an up event. The modern secure button acts
-	-- on whichever one matches the "ActionButtonUseKeyDown" setting, so it must receive both.
+	b:SetAttribute("type", "action")
+	-- Key-binding clicks arrive as a down and an up event. The secure button acts on whichever
+	-- matches the "ActionButtonUseKeyDown" setting, so it must receive both.
 	b:RegisterForClicks("AnyUp", "AnyDown")
-	-- Our own hotkey text (Blizzard's looks up ACTIONBUTTONn by ID).
-	b.UpdateHotkeys = UpdateHotkey
+	b:RegisterForDrag("LeftButton", "RightButton")
+
+	b.iconTex = Part(b, "icon", "Icon")
+	b.countText = Part(b, "Count", "Count")
+	b.hotkeyText = Part(b, "HotKey", "HotKey")
+	b.nameText = Part(b, "Name", "Name")
+	b.cd = Part(b, "cooldown", "Cooldown")
+	if not b.cd then
+		b.cd = CreateFrame("Cooldown", name .. "SOBCooldown", b, "CooldownFrameTemplate")
+		b.cd:SetAllPoints()
+	end
+	b.HotKey = b.hotkeyText -- used by UpdateHotkey
+	if b.Border then b.Border:Hide() end -- the "equipped item" border isn't used
+	if b.nameText then b.nameText:SetText("") end
+
+	-- Drag and drop, out of combat (PickupAction/PlaceAction are blocked in combat).
+	b:SetScript("OnDragStart", function(self)
+		if InCombatLockdown() then return end
+		if LOCK_ACTIONBAR == "1" and not IsModifiedClick("PICKUPACTION") then return end
+		PickupAction(self:GetAttribute("action"))
+		ns.UpdateButtons()
+	end)
+	b:SetScript("OnReceiveDrag", function(self)
+		if InCombatLockdown() then return end
+		PlaceAction(self:GetAttribute("action"))
+		ns.UpdateButtons()
+	end)
+
+	b:SetScript("OnEnter", function(self)
+		local slot = self:GetAttribute("action")
+		if slot and HasAction(slot) then
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			Try(GameTooltip, "SetAction", slot)
+			GameTooltip:Show()
+		end
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	return b
+end
+
+for i = 1, NUM_BUTTONS do
+	local b = CreateButton(i)
 	buttons[i] = b
 	header:SetFrameRef("btn" .. i, b)
 end
+
+-- Display updates (our own events; never runs inside Blizzard's action-bar code) ----------
+local function SetColor(tex, c)
+	if tex then tex:SetVertexColor(c[1], c[2], c[3]) end
+end
+
+local function UpdateCooldown(b, slot)
+	local cd = b.cd
+	if C_ActionBar and C_ActionBar.GetActionCooldownDuration and cd.SetCooldownFromDurationObject then
+		-- Duration objects are the Midnight-era way: allowed even when the values are secret.
+		local ok, duration = pcall(C_ActionBar.GetActionCooldownDuration, slot)
+		if ok and duration then
+			Try(cd, "SetCooldownFromDurationObject", duration)
+			return
+		end
+	end
+	-- Older clients: plain numbers, only if they aren't secret.
+	local getcd = (C_ActionBar and C_ActionBar.GetActionCooldown) or nil
+	local start, duration, enable, modRate
+	if getcd then
+		local info = getcd(slot)
+		if info then start, duration, enable, modRate = info.startTime, info.duration, info.isEnabled, info.modRate end
+	elseif GetActionCooldown then
+		start, duration, enable, modRate = GetActionCooldown(slot)
+	end
+	if issecret(start) or issecret(duration) then return end
+	if start and duration and duration > 0 and enable ~= false and enable ~= 0 then
+		cd:SetCooldown(start, duration, modRate)
+	else
+		cd:Clear()
+	end
+end
+
+local function UpdateUsable(b, slot)
+	local usable, noMana = IsUsableAction(slot)
+	local u, m = Known(usable), Known(noMana)
+	if u == nil or m == nil then return end -- secret: leave the current colour
+	if u then
+		SetColor(b.iconTex, WHITE)
+	elseif m then
+		SetColor(b.iconTex, NO_MANA)
+	else
+		SetColor(b.iconTex, UNUSABLE)
+	end
+end
+
+local function UpdateRange(b, slot)
+	if not b.hotkeyText then return end
+	local inRange = IsActionInRange and IsActionInRange(slot)
+	local known = Known(inRange)
+	-- nil from the API = no range requirement; secret = can't tell. Both: normal colour.
+	if inRange ~= nil and known == false then
+		SetColor(b.hotkeyText, OUT_OF_RANGE)
+	else
+		SetColor(b.hotkeyText, WHITE)
+	end
+end
+
+local function UpdateButton(b)
+	local slot = b:GetAttribute("action")
+	if not slot then return end
+	local has = HasAction(slot)
+	local showAll = configMode or (db and db.showEmpty)
+
+	-- Empty slots are faded out rather than hidden: Hide() on a secure button is blocked in combat.
+	b:SetAlpha((has or showAll) and 1 or 0)
+
+	if not has then
+		if b.iconTex then b.iconTex:Hide() end
+		b.cd:Clear()
+		if b.countText then b.countText:SetText("") end
+		Try(b, "SetChecked", false)
+		return
+	end
+
+	if b.iconTex then
+		b.iconTex:SetTexture(GetActionTexture(slot))
+		b.iconTex:Show()
+	end
+	if b.countText then
+		local count = GetActionDisplayCount and GetActionDisplayCount(slot) or ""
+		Try(b.countText, "SetText", count)
+	end
+	local checked = Known(IsCurrentAction(slot)) or Known(IsAutoRepeatAction(slot)) or false
+	Try(b, "SetChecked", checked)
+	UpdateCooldown(b, slot)
+	UpdateUsable(b, slot)
+	UpdateRange(b, slot)
+end
+
+function ns.UpdateButtons()
+	for _, b in ipairs(buttons) do UpdateButton(b) end
+end
+
+-- Batch event bursts into one update on the next frame.
+local display = CreateFrame("Frame")
+local dirty = false
+local rangeElapsed = 0
+local wasVisible = false
+display:SetScript("OnUpdate", function(_, elapsed)
+	local visible = header:IsVisible()
+	if visible and not wasVisible then dirty = true end -- bar just appeared
+	wasVisible = visible
+	if dirty then
+		dirty = false
+		ns.UpdateButtons()
+	end
+	-- Range has no reliable event on every build; poll it while the bar is visible.
+	rangeElapsed = rangeElapsed + elapsed
+	if rangeElapsed > 0.2 and header:IsVisible() then
+		rangeElapsed = 0
+		for _, b in ipairs(buttons) do
+			local slot = b:GetAttribute("action")
+			if slot and HasAction(slot) then
+				UpdateRange(b, slot)
+				UpdateUsable(b, slot)
+			end
+		end
+	end
+end)
+for _, event in ipairs({
+	"PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_UPDATE_COOLDOWN",
+	"ACTIONBAR_UPDATE_STATE", "ACTIONBAR_UPDATE_USABLE", "SPELL_UPDATE_COOLDOWN",
+	"SPELL_UPDATE_USABLE", "SPELL_UPDATE_CHARGES", "UPDATE_SHAPESHIFT_FORM",
+	"UPDATE_STEALTH", "PLAYER_TARGET_CHANGED", "UNIT_POWER_FREQUENT", "BAG_UPDATE_DELAYED",
+	"START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "LOSS_OF_CONTROL_ADDED",
+}) do
+	pcall(display.RegisterEvent, display, event) -- skip events this client doesn't have
+end
+display:SetScript("OnEvent", function() dirty = true end)
+-- No scripts or hooks on the secure header itself: it's shown by the secure stealth handler,
+-- and addon code running inside that handler could taint it. The OnUpdate above notices
+-- the bar appearing instead (see wasVisible).
 
 -- Layout / attributes (out of combat only) -------------------------------------------
 local function ApplyLayout()
@@ -153,23 +368,11 @@ local function ApplyLayout()
 	header:SetPoint(p[1], _G[p[2]] or UIParent, p[3], p[4], p[5])
 end
 
-local function SetGrid(show)
-	local reason = ACTION_BUTTON_SHOW_GRID_REASON_CVAR or 1
-	for _, b in ipairs(buttons) do
-		if show and b.ShowGrid then
-			b:ShowGrid(reason)
-		elseif not show and b.HideGrid then
-			b:HideGrid(reason)
-		end
-	end
-end
-
 local function ApplyActions()
 	local first = (db.page - 1) * NUM_BUTTONS
 	for i, b in ipairs(buttons) do
 		b:SetAttribute("type", "action")
 		b:SetAttribute("action", first + i)
-		if b.UpdateAction then b:UpdateAction(true) end
 	end
 end
 
@@ -199,7 +402,7 @@ local function ApplyDriver()
 	else
 		RegisterStateDriver(header, "stealth", "[stealth] on; off")
 	end
-	SetGrid(configMode or db.showEmpty)
+	ns.UpdateButtons() -- empty-slot visibility depends on setup mode / showEmpty
 	-- Re-run the handler with the current state so bindings/visibility are fresh.
 	header:Execute([[ self:RunAttribute("refresh", self:GetAttribute("state-stealth")) ]])
 end

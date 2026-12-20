@@ -102,6 +102,79 @@ CHECKS = {
         SlashCmdList.STEALTHONLYBAR("")
         assert(w.prop == true, "reopened window must pass keys on to the game")
     ''',
+    "buttons stay out of Blizzard's action-bar loop": r'''
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        for _, t in ipairs(TEMPLATES_USED) do
+          assert(not t:find("ActionBarButtonTemplate"),
+            "ActionBarButtonTemplate joins Blizzard's shared loop and spreads taint (secret SetCooldown error)")
+        end
+        local b = StealthOnlyBarButton1
+        assert(b:GetAttribute("type") == "action")
+    ''',
+    "secure click handler wins over the flyout click": r'''
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        -- Later templates' scripts win. ActionButtonTemplate brings FlyoutButtonTemplate's
+        -- OnClick (opens flyouts, casts nothing), so the secure template must be last.
+        local t = StealthOnlyBarButton1.template
+        local last = t:match("([^,%s]+)%s*$")
+        assert(last == "SecureActionButtonTemplate", "secure template must be last, got: " .. t)
+        assert(StealthOnlyBarButton1.scripts.OnClick == nil, "the addon must not set OnClick (it would be insecure)")
+    ''',
+    "nothing hooks the secure bar frame": r'''
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        local h = StealthOnlyBarFrame
+        for name in pairs(h.scripts) do
+          error("script/hook on the secure header: " .. name .. " (could taint the stealth handler)")
+        end
+    ''',
+    "icons refresh when the bar appears": r'''
+        ACTIONS[73] = 132320
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        local b = StealthOnlyBarButton1
+        b.icon.tex = nil
+        local display
+        for _, f in ipairs(ALL) do if f.scripts.OnUpdate and f.scripts.OnEvent and not f.name then display = f end end
+        StealthOnlyBarFrame.shown = true      -- the secure handler showed the bar
+        display.scripts.OnUpdate(display, 0.01)
+        assert(b.icon.tex == 132320, "bar appearing should trigger an update")
+    ''',
+    "buttons show icons, fade empty slots": r'''
+        ACTIONS[73] = 132320
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        NS.UpdateButtons()
+        local b1, b2 = StealthOnlyBarButton1, StealthOnlyBarButton2
+        assert(b1.icon.tex == 132320, "slot 73 icon")
+        assert(b1.alpha == 1 and b2.alpha == 0, "empty slot should be faded out")
+        SlashCmdList.STEALTHONLYBAR("config")
+        assert(b2.alpha == 1, "empty slots visible in setup mode")
+    ''',
+    "secret values in combat don't break the buttons": r'''
+        ACTIONS[73] = 132320
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        NS.UpdateButtons()
+        local b = StealthOnlyBarButton1
+        local before = DURATIONS_SET
+        SECRET_MODE = true
+        inCombat = true
+        NS.UpdateButtons()             -- must not raise
+        assert(DURATIONS_SET > before, "cooldown should go through duration objects")
+        assert(b.icon.color[1] == 1, "secret usability must leave the colour alone")
+        SECRET_MODE = false
+        inCombat = false
+    ''',
+    "drag and drop places and picks up actions": r'''
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        local b = StealthOnlyBarButton5
+        b.scripts.OnReceiveDrag(b)
+        assert(PLACED == 77)
+        b.scripts.OnDragStart(b)
+        assert(PICKED == 77)
+        PLACED = nil
+        inCombat = true
+        b.scripts.OnReceiveDrag(b)
+        assert(PLACED == nil, "no placing in combat")
+        inCombat = false
+    ''',
     "minimap button opens the window and hides on request": r'''
         FIRE("ADDON_LOADED", "StealthOnlyBar")
         local mm = StealthOnlyBarMinimapButton
