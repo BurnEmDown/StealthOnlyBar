@@ -1,5 +1,15 @@
 # StealthOnlyBar changelog
 
+## 0.4.9
+- New "shadow" settings window: a dark violet theme with the addon icon in the title bar, and
+  Bar / Keys / General tabs instead of one tall window.
+- Bar tab: a live preview of the bar (real icons and row layout), on/off switches with a short
+  explanation, and sliders with - and + buttons.
+- Keys tab: each slot shows its ability's icon and name, with its key in a badge; the slot you're
+  setting shows "Press a key".
+- General tab: minimap button switch and the main chat commands.
+- Tooltips on every control. The window remembers its position and last tab.
+
 ## 0.4.8
 - Fixed: stealth bar buttons looked pressed but didn't use the action (0.4.7). Blizzard's button
   art template brings a flyout click script, and it was overriding the secure click. The secure

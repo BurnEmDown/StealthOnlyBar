@@ -25,8 +25,10 @@ function newFrame(kind, name, parent, template)
   function f:SetChecked(v) self.checked = v end
   function f:GetChecked() return self.checked end
   function f:SetText(t) self.text = t end
+  function f:GetStringWidth() return #(tostring(self.text or "")) * 6 end
   function f:SetValue(v) self.value = v; if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, v) end end
   function f:GetValue() return self.value end
+  function f:GetThumbTexture() self.thumb = self.thumb or newFrame(); return self.thumb end
   function f:GetCenter() return 100, 100 end
   function f:GetEffectiveScale() return 1 end
   f.HotKey = {SetText=noop, Show=noop, Hide=noop, SetVertexColor=function(t, r, g, b) t.color = {r, g, b} end}
