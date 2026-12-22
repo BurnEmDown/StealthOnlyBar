@@ -1,5 +1,37 @@
 # StealthOnlyBar changelog
 
+## 1.0.0
+First stable release. Since 0.4.8:
+- New settings window in a dark "shadow" theme, with Bar, Keys and General tabs.
+- Bar tab: a live preview of the stealth bar with your real icons, simple on/off switches, and
+  sliders with - and + buttons.
+- "Buttons from": choose what the stealth bar shows by action bar name ("Action Bar 1 - stealth
+  page" by default, or Action Bars 1-8) instead of a page number.
+- Keys tab: each slot shows its ability's icon and name, with its key in a badge.
+- Tooltips on every control; the window remembers its position and last tab.
+
+## 0.4.11
+- "Spells from" renamed to "Buttons from": action bars hold items and macros too, not just spells.
+
+## 0.4.10
+- "Action page" (a 1-15 slider) is now "Spells from", a list named by action bar:
+  "Action Bar 1 - stealth page" (the default), then Action Bars 1-8. No page numbers, and no
+  pages players can't place spells on. Druids see "Action Bar 1 - Cat Form page".
+- Picking an action bar shows that bar's spells on the stealth bar; the tooltip explains that
+  they're shared, and suggests hiding that bar in Edit Mode.
+- New druid installs default to the Cat Form page (where Prowl lives). A page outside the list,
+  set by /sob page or an older version, keeps working and shows as "Page N (custom)".
+
+## 0.4.9
+- New "shadow" settings window: a dark violet theme with the addon icon in the title bar, and
+  Bar / Keys / General tabs instead of one tall window.
+- Bar tab: a live preview of the bar (real icons and row layout), on/off switches with a short
+  explanation, and sliders with - and + buttons.
+- Keys tab: each slot shows its ability's icon and name, with its key in a badge; the slot you're
+  setting shows "Press a key".
+- General tab: minimap button switch and the main chat commands.
+- Tooltips on every control. The window remembers its position and last tab.
+
 ## 0.4.8
 - Fixed: stealth bar buttons looked pressed but didn't use the action (0.4.7). Blizzard's button
   art template brings a flyout click script, and it was overriding the secure click. The secure

@@ -9,10 +9,10 @@ Extract the zip into `World of Warcraft/_forever_/Interface/AddOns/`, so the fol
 
 ## Setup
 1. Type `/sob` or click the minimap button to open the settings window.
-2. Turn on **Setup mode**. The bar stays visible; drag your stealth abilities onto it and drag the
-   blue handle to move it.
-3. Under **Keys while stealthed**, either pick a bar under **Copy key bindings from** and press
-   **Copy**, or click a slot and press a key.
+2. On the **Bar** tab, turn on **Setup mode**. The bar stays visible; drag your stealth abilities
+   onto it and drag the blue handle to move it.
+3. On the **Keys** tab, either pick a bar under **Copy key bindings from** and press **Copy**, or
+   click a slot and press a key.
 4. Turn off Setup mode. The bar now shows only while you're stealthed.
 
 ## Commands
@@ -20,7 +20,7 @@ Extract the zip into `World of Warcraft/_forever_/Interface/AddOns/`, so the fol
 |---|---|
 | `/sob` | Open or close the settings window |
 | `/sob config` / `/sob lock` | Setup mode on / off |
-| `/sob page <1-15>` | Which action page the bar uses |
+| `/sob page <1-15>` | Advanced: raw action page (the window names them by action bar) |
 | `/sob scale <0.5-2>` | Bar scale |
 | `/sob rows <1-12>` | Number of rows |
 | `/sob spacing <0-20>` | Space between buttons |

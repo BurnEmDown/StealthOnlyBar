@@ -82,7 +82,7 @@ CHECKS = {
         FIRE("ADDON_LOADED", "StealthOnlyBar")
         SlashCmdList.STEALTHONLYBAR("")
         local slot
-        for _, f in ipairs(ALL) do if f.index == 3 and f.template == "UIPanelButtonTemplate" then slot = f end end
+        for _, f in ipairs(ALL) do if f.isKeyTile and f.index == 3 then slot = f end end
         local c = StealthOnlyBarKeyCatcher
         for _, key in ipairs({ "E", "F", "G" }) do
           slot.scripts.OnClick(slot, "LeftButton")
@@ -175,6 +175,109 @@ CHECKS = {
         assert(PLACED == nil, "no placing in combat")
         inCombat = false
     ''',
+    "window: tabs switch pages and are remembered": r'''
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        SlashCmdList.STEALTHONLYBAR("")
+        local tabs = {}
+        for _, f in ipairs(ALL) do
+          if f.label and f.underline then tabs[#tabs + 1] = f end
+        end
+        assert(#tabs == 3, "expected 3 tabs, got " .. #tabs)
+        assert(tabs[1].label.text == "Bar" and tabs[2].label.text == "Keys" and tabs[3].label.text == "General")
+        tabs[2].scripts.OnClick(tabs[2])
+        assert(StealthOnlyBarDB.optionsTab == 2)
+        assert(tabs[2].underline.shown and not tabs[1].underline.shown)
+    ''',
+    "window: switches change settings": r'''
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        SlashCmdList.STEALTHONLYBAR("")
+        -- switches are 38x22 buttons with a knob; find them by the tooltip title they carry
+        local switches = {}
+        for _, f in ipairs(ALL) do if f.scripts.OnClick and f.w == 38 and f.h == 22 then switches[#switches + 1] = f end end
+        assert(#switches == 4, "expected 4 switches, got " .. #switches)
+        local before = StealthOnlyBarDB.showEmpty
+        switches[2].scripts.OnClick(switches[2])           -- Show empty slots
+        assert(StealthOnlyBarDB.showEmpty == not before)
+        switches[4].scripts.OnClick(switches[4])           -- Show minimap button
+        assert(StealthOnlyBarDB.minimap.hide == true)
+        assert(not StealthOnlyBarMinimapButton:IsShown())
+    ''',
+    "window: key tiles show the spell, the key and the capture state": r'''
+        ACTIONS[73] = 132320
+        GetActionInfo = function(slot) return "spell", 8676 end
+        C_Spell = { GetSpellName = function(id) return id == 8676 and "Ambush" or nil end }
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        SlashCmdList.STEALTHONLYBAR("keys 1 2 3 4 5 e q t f r c x")
+        SlashCmdList.STEALTHONLYBAR("")
+        local tiles = {}
+        for _, f in ipairs(ALL) do if f.isKeyTile then tiles[f.index] = f end end
+        -- the tile's name text is the fontstring whose text names the action
+        local function texts(f)
+          local out = {}
+          for _, o in ipairs(ALL) do if o.text and type(o.text) == "string" then out[o.text] = true end end
+          return out
+        end
+        local t = texts()
+        assert(t["Ambush"], "tile 1 should name its spell")
+        assert(t["Empty"], "empty tiles say Empty")
+        assert(t["E"], "key badge for slot 6")
+        tiles[2].scripts.OnClick(tiles[2], "LeftButton")
+        assert(texts()["Press a key"], "capturing tile asks for a key")
+        StealthOnlyBarKeyCatcher.scripts.OnKeyDown(StealthOnlyBarKeyCatcher, "G")
+        assert(NS.GetStealthKey(2) == "G")
+    ''',
+    "window: preview follows rows and spells": r'''
+        ACTIONS[73] = 132320; ACTIONS[74] = 132321
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        SlashCmdList.STEALTHONLYBAR("rows 3")
+        SlashCmdList.STEALTHONLYBAR("")
+        local cells = {}
+        for _, f in ipairs(ALL) do if f.tex and f.tex.SetTexCoord then cells[#cells + 1] = f end end
+        assert(#cells == 12, "12 preview cells, got " .. #cells)
+        local rows = {}
+        for _, c in ipairs(cells) do rows[c.pt[2]] = (rows[c.pt[2]] or 0) + 1 end
+        local n = 0
+        for _, count in pairs(rows) do n = n + 1; assert(count == 4, "3 rows of 4") end
+        assert(n == 3, "preview should have 3 rows")
+    ''',
+    "window: position is saved when dragged": r'''
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        SlashCmdList.STEALTHONLYBAR("")
+        local bar
+        for _, f in ipairs(ALL) do if f.scripts.OnDragStop and f.scripts.OnDragStart and f ~= StealthOnlyBarMinimapButton then bar = f end end
+        bar.scripts.OnDragStop(bar)
+        assert(StealthOnlyBarDB.optionsPoint and StealthOnlyBarDB.optionsPoint[1] == "CENTER")
+    ''',
+    "spells-from list names bars, not pages": r'''
+        for i = 1, 7 do _G["BINDING_NAME_MULTIACTIONBAR" .. i .. "BUTTON1"] = "x" end
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        SlashCmdList.STEALTHONLYBAR("")
+        local dd
+        for _, f in ipairs(ALL) do if f.SetSelection and f.w == 206 then dd = f end end
+        assert(dd, "page dropdown")
+        dd.scripts.OnClick(dd)
+        local rows = {}
+        for _, f in ipairs(ALL) do
+          if f.text and type(f.text) == "table" and f.text.text and f.scripts.OnClick then rows[#rows + 1] = f end
+        end
+        local labels = {}
+        for _, r in ipairs(rows) do labels[#labels + 1] = r.text.text end
+        assert(labels[1] == "Action Bar 1 - stealth page", "rogue first entry: " .. tostring(labels[1]))
+        assert(#labels == 9, "stealth page + 8 bars, got " .. #labels .. ": " .. table.concat(labels, " | "))
+        for _, l in ipairs(labels) do assert(not l:find("Page %d"), "no raw page numbers: " .. l) end
+        -- Action Bar 4 is page 3 -> slots 25-36
+        for _, r in ipairs(rows) do if r.text.text == "Action Bar 4" then r.scripts.OnClick(r) end end
+        assert(StealthOnlyBarDB.page == 3, "Action Bar 4 should be page 3, got " .. StealthOnlyBarDB.page)
+        assert(StealthOnlyBarButton1:GetAttribute("action") == 25)
+    ''',
+    "spells-from: druid sees Cat Form, custom pages still show": r'''
+        UnitClass = function() return "Druid", "DRUID" end
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        assert(StealthOnlyBarDB.page == 7, "new druids default to the Cat Form page")
+        assert(NS.PageChoice(7).label == "Action Bar 1 - Cat Form page")
+        assert(NS.PageChoice(10).label == "Page 10 (custom)", "old druid default shows as custom")
+        assert(NS.PageChoice(14).label == "Action Bar 7" or NS.PageChoice(14).label == "Page 14 (custom)")
+    ''',
     "minimap button opens the window and hides on request": r'''
         FIRE("ADDON_LOADED", "StealthOnlyBar")
         local mm = StealthOnlyBarMinimapButton
@@ -189,8 +292,8 @@ CHECKS = {
 # Extra stubs the checks rely on: recorded points/sizes, HookScript, keyboard propagation.
 PATCHES = [
     ("function f:GetPoint()",
-     "function f:SetPoint(p, rel, rp, x, y) self.pt = {x or 0, y or 0} end\n"
-     "  function f:SetSize(w, h) self.sz = {w, h} end\n  function f:GetPoint()"),
+     "function f:SetPoint(p, rel, rp, x, y) if type(rel) == \"number\" then x, y = rel, rp end self.pt = {x or 0, y or 0} end\n"
+     "  function f:SetSize(w, h) self.sz = {w, h}; self.w = w; self.h = h end\n  function f:GetPoint()"),
     ("function f:SetScript(n, fn) self.scripts[n] = fn end",
      "function f:SetScript(n, fn) self.scripts[n] = fn end\n"
      "  function f:HookScript(n, fn) local o = self.scripts[n]; self.scripts[n] = function(...) if o then o(...) end fn(...) end end\n"

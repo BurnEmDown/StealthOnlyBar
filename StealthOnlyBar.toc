@@ -2,7 +2,7 @@
 ## Title: StealthOnlyBar
 ## Notes: A separate action bar that only appears while you are stealthed (Stealth, Vanish, Prowl, Shadowmeld).
 ## Author: Amit Reuveni
-## Version: 0.4.8
+## Version: 1.0.0
 ## SavedVariablesPerCharacter: StealthOnlyBarDB
 ## Category: Action Bars
 ## IconTexture: Interface\AddOns\StealthOnlyBar\Media\Icon
