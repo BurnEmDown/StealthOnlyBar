@@ -1,5 +1,15 @@
 # StealthOnlyBar changelog
 
+## 1.0.0
+First stable release. Since 0.4.8:
+- New settings window in a dark "shadow" theme, with Bar, Keys and General tabs.
+- Bar tab: a live preview of the stealth bar with your real icons, simple on/off switches, and
+  sliders with - and + buttons.
+- "Buttons from": choose what the stealth bar shows by action bar name ("Action Bar 1 - stealth
+  page" by default, or Action Bars 1-8) instead of a page number.
+- Keys tab: each slot shows its ability's icon and name, with its key in a badge.
+- Tooltips on every control; the window remembers its position and last tab.
+
 ## 0.4.11
 - "Spells from" renamed to "Buttons from": action bars hold items and macros too, not just spells.
 
