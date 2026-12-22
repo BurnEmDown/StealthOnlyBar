@@ -280,6 +280,55 @@ local function RowSizes(rows)
 	return sizes
 end
 
+-- Which spells the stealth bar shows: named by action bar, never by page number -------------------
+-- Pages from Blizzard's MultiActionBars.lua: Action Bar 1 = page 1, bars 2-5 = pages 6, 5, 3, 4,
+-- bars 6-8 = pages 13-15. Page 7 is bonus bar 1: the slots Action Bar 1 switches to in rogue
+-- stealth and in Cat Form (confirmed in Forever: GetBonusBarIndexForSlot(73) == 7 while stealthed).
+local FIRST_CHOICE = {
+	ROGUE = { label = "Action Bar 1 - stealth page", hint = "Switches in when you stealth",
+		tip = "The slots Action Bar 1 switches to while you're stealthed. Spells you placed there for stealth show here." },
+	DRUID = { label = "Action Bar 1 - Cat Form page", hint = "Switches in for Cat Form",
+		tip = "The slots Action Bar 1 switches to in Cat Form, where Prowl abilities live." },
+}
+local OTHER_FIRST = { label = "Action Bar 1 - extra page", hint = "Unused by most classes",
+	tip = "A page of slots that Action Bar 1 only shows for some classes' stances and forms." }
+
+local BAR_PAGES = {
+	{ page = 1, label = "Action Bar 1" },
+	{ page = 6, label = "Action Bar 2", prefix = "MULTIACTIONBAR1BUTTON" },
+	{ page = 5, label = "Action Bar 3", prefix = "MULTIACTIONBAR2BUTTON" },
+	{ page = 3, label = "Action Bar 4", prefix = "MULTIACTIONBAR3BUTTON" },
+	{ page = 4, label = "Action Bar 5", prefix = "MULTIACTIONBAR4BUTTON" },
+	{ page = 13, label = "Action Bar 6", prefix = "MULTIACTIONBAR5BUTTON" },
+	{ page = 14, label = "Action Bar 7", prefix = "MULTIACTIONBAR6BUTTON" },
+	{ page = 15, label = "Action Bar 8", prefix = "MULTIACTIONBAR7BUTTON" },
+}
+local MIRROR_TIP = "The same spells as %s: changing one changes both. Tip: hide %s in Edit Mode to keep its slots just for stealth."
+
+local function PageChoices()
+	local _, class = UnitClass("player")
+	local first = FIRST_CHOICE[class] or OTHER_FIRST
+	local list = { { page = 7, label = first.label, text = first.label, hint = first.hint, tip = first.tip } }
+	for _, b in ipairs(BAR_PAGES) do
+		-- Bars 2-8 only if this client has them (the Key Bindings screen names them).
+		if not b.prefix or _G["BINDING_NAME_" .. b.prefix .. "1"] then
+			list[#list + 1] = { page = b.page, label = b.label, text = b.label, hint = "Same spells as that bar",
+				tip = MIRROR_TIP:format(b.label, b.label) }
+		end
+	end
+	return list
+end
+
+-- The choice for a saved page; pages not in the list (set by /sob page or older versions) still work.
+local function PageChoice(page)
+	for _, c in ipairs(PageChoices()) do
+		if c.page == page then return c end
+	end
+	return { page = page, label = ("Page %d (custom)"):format(page), hint = ("slots %d-%d"):format((page - 1) * 12 + 1, page * 12),
+		tip = "A page chosen with /sob page. Pick an entry from the list to switch to a named bar." }
+end
+ns.PageChoice = PageChoice
+
 -- Bars whose key bindings can be copied ---------------------------------------------------------
 -- Binding command prefixes as used by the default UI's Key Bindings screen.
 local BARS = {
@@ -308,7 +357,7 @@ local function AvailableBars()
 	for _, bar in ipairs(BARS) do
 		if bar.prefix == "ACTIONBUTTON" or _G["BINDING_NAME_" .. bar.prefix .. "1"] then
 			local n = BoundCount(bar)
-			list[#list + 1] = { bar = bar, text = ("%s  |cffa59cc0%d key%s|r"):format(bar.label, n, n == 1 and "" or "s") }
+			list[#list + 1] = { bar = bar, label = bar.label, text = ("%s  |cffa59cc0%d key%s|r"):format(bar.label, n, n == 1 and "" or "s") }
 		end
 	end
 	return list
@@ -340,8 +389,9 @@ local function Dropdown(parent, width, getItems, onSelect)
 	list:Hide()
 	list.rows = {}
 
-	function b:SetSelection(bar)
-		label:SetText(bar.label)
+	-- item: { label = text shown on the button, text = text shown in the list, ... }
+	function b:SetSelection(item)
+		label:SetText(item.label)
 	end
 
 	b:SetScript("OnClick", function()
@@ -363,8 +413,8 @@ local function Dropdown(parent, width, getItems, onSelect)
 			end
 			row.text:SetText(item.text)
 			row:SetScript("OnClick", function()
-				b:SetSelection(item.bar)
-				onSelect(item.bar)
+				b:SetSelection(item)
+				onSelect(item)
 				list:Hide()
 			end)
 			row:Show()
@@ -812,11 +862,31 @@ local function Build()
 		function(v) db().showEmpty = v; Changed() end)
 	Divider(bar, -224)
 
-	Stepper(bar, -240, "Action page", "", 1, 15, 1,
-		function(v) return tostring(v), ("slots %d-%d"):format((v - 1) * 12 + 1, v * 12) end,
-		function() return db().page end,
-		function(v) db().page = v; Changed() end,
-		"Which page of action slots the stealth bar uses. Page 7 is the rogue stealth page.")
+	-- "Spells from": which action bar's slots the stealth bar shows.
+	local fromLabel = Text(bar, 13, C.text)
+	fromLabel:SetPoint("TOPLEFT", PAD, -240)
+	fromLabel:SetText("Spells from")
+	local fromHint = Text(bar, 10, C.muted)
+	fromHint:SetPoint("TOPLEFT", fromLabel, "BOTTOMLEFT", 0, -2)
+	fromHint:SetWidth(140)
+	local pageDropdown = Dropdown(bar, 206, PageChoices, function(item)
+		db().page = item.page
+		Changed()
+	end)
+	pageDropdown:SetPoint("TOPRIGHT", -PAD, -236)
+	pageDropdown:HookScript("OnEnter", function(self)
+		local choice = PageChoice(db().page)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Spells from: " .. choice.label, 1, 1, 1)
+		GameTooltip:AddLine(choice.tip, nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	pageDropdown:HookScript("OnLeave", GameTooltip_Hide)
+	refreshers[#refreshers + 1] = function()
+		local choice = PageChoice(db().page)
+		pageDropdown:SetSelection(choice)
+		fromHint:SetText(choice.hint)
+	end
 	Stepper(bar, -280, "Scale", "bar size", 0.5, 2, 0.05,
 		function(v) return ("%d%%"):format(v * 100 + 0.5) end,
 		function() return db().scale end,
@@ -858,9 +928,9 @@ local function Build()
 
 	local selected = BARS[1]
 	local copy -- defined below; the dropdown sits to its left
-	local dropdown = Dropdown(keys, WIDTH - 2 * PAD - 78, AvailableBars, function(b) selected = b end)
+	local dropdown = Dropdown(keys, WIDTH - 2 * PAD - 78, AvailableBars, function(item) selected = item.bar end)
 	dropdown:SetPoint("TOPLEFT", PAD, -370)
-	dropdown:SetSelection(selected)
+	dropdown:SetSelection({ label = selected.label })
 	copy = FlatButton(keys, "Copy", 70, 30, "soft", function() CopyFromBar(selected) end)
 	copy:SetPoint("LEFT", dropdown, "RIGHT", 8, 0)
 	Tooltip(copy, "Copy key bindings", "Copies that bar's 12 keys into the slots above, by position. Not while stealthed or in combat.")

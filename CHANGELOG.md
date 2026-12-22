@@ -1,5 +1,14 @@
 # StealthOnlyBar changelog
 
+## 0.4.10
+- "Action page" (a 1-15 slider) is now "Spells from", a list named by action bar:
+  "Action Bar 1 - stealth page" (the default), then Action Bars 1-8. No page numbers, and no
+  pages players can't place spells on. Druids see "Action Bar 1 - Cat Form page".
+- Picking an action bar shows that bar's spells on the stealth bar; the tooltip explains that
+  they're shared, and suggests hiding that bar in Edit Mode.
+- New druid installs default to the Cat Form page (where Prowl lives). A page outside the list,
+  set by /sob page or an older version, keeps working and shows as "Page N (custom)".
+
 ## 0.4.9
 - New "shadow" settings window: a dark violet theme with the addon icon in the title bar, and
   Bar / Keys / General tabs instead of one tall window.

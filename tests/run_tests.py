@@ -248,6 +248,36 @@ CHECKS = {
         bar.scripts.OnDragStop(bar)
         assert(StealthOnlyBarDB.optionsPoint and StealthOnlyBarDB.optionsPoint[1] == "CENTER")
     ''',
+    "spells-from list names bars, not pages": r'''
+        for i = 1, 7 do _G["BINDING_NAME_MULTIACTIONBAR" .. i .. "BUTTON1"] = "x" end
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        SlashCmdList.STEALTHONLYBAR("")
+        local dd
+        for _, f in ipairs(ALL) do if f.SetSelection and f.w == 206 then dd = f end end
+        assert(dd, "page dropdown")
+        dd.scripts.OnClick(dd)
+        local rows = {}
+        for _, f in ipairs(ALL) do
+          if f.text and type(f.text) == "table" and f.text.text and f.scripts.OnClick then rows[#rows + 1] = f end
+        end
+        local labels = {}
+        for _, r in ipairs(rows) do labels[#labels + 1] = r.text.text end
+        assert(labels[1] == "Action Bar 1 - stealth page", "rogue first entry: " .. tostring(labels[1]))
+        assert(#labels == 9, "stealth page + 8 bars, got " .. #labels .. ": " .. table.concat(labels, " | "))
+        for _, l in ipairs(labels) do assert(not l:find("Page %d"), "no raw page numbers: " .. l) end
+        -- Action Bar 4 is page 3 -> slots 25-36
+        for _, r in ipairs(rows) do if r.text.text == "Action Bar 4" then r.scripts.OnClick(r) end end
+        assert(StealthOnlyBarDB.page == 3, "Action Bar 4 should be page 3, got " .. StealthOnlyBarDB.page)
+        assert(StealthOnlyBarButton1:GetAttribute("action") == 25)
+    ''',
+    "spells-from: druid sees Cat Form, custom pages still show": r'''
+        UnitClass = function() return "Druid", "DRUID" end
+        FIRE("ADDON_LOADED", "StealthOnlyBar")
+        assert(StealthOnlyBarDB.page == 7, "new druids default to the Cat Form page")
+        assert(NS.PageChoice(7).label == "Action Bar 1 - Cat Form page")
+        assert(NS.PageChoice(10).label == "Page 10 (custom)", "old druid default shows as custom")
+        assert(NS.PageChoice(14).label == "Action Bar 7" or NS.PageChoice(14).label == "Page 14 (custom)")
+    ''',
     "minimap button opens the window and hides on request": r'''
         FIRE("ADDON_LOADED", "StealthOnlyBar")
         local mm = StealthOnlyBarMinimapButton

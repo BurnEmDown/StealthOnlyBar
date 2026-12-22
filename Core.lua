@@ -18,12 +18,11 @@ for i = 1, NUM_BUTTONS do
 end
 
 -- Defaults --------------------------------------------------------------------
+-- Page 7 (slots 73-84) is bonus bar 1: what Action Bar 1 switches to in rogue stealth and in
+-- druid Cat Form (where Prowl lives). Existing stealth setups carry over. Confirmed in Forever:
+-- C_ActionBar.GetBonusBarIndexForSlot(73) == C_ActionBar.GetBonusBarIndex() == 7 while stealthed.
 local function DefaultPage()
-	local _, class = UnitClass("player")
-	if class == "DRUID" then
-		return 10 -- page 7 (73-84) is the Cat Form bar for druids
-	end
-	return 7 -- rogue stealth page (slots 73-84): existing stealth setups carry over
+	return 7
 end
 
 local DEFAULTS = {
@@ -501,7 +500,7 @@ local function Help()
 	print("  /sob minimap - show/hide the minimap button")
 	print("  /sob config  - show the bar to set it up and move it")
 	print("  /sob lock    - leave setup mode")
-	print("  /sob page <1-15>  - which action page the bar uses (now " .. db.page .. ")")
+	print("  /sob page <1-15>  - advanced: raw action page (now " .. db.page .. "). The window names them by action bar.")
 	print("  /sob scale <0.5-2>, /sob rows <1-12>, /sob spacing <0-20>")
 	print("  /sob takeover on|off - stealthed: Action Button 1-12 keys press this bar (now " .. (db.takeover and "on" or "off") .. ")")
 	print("  /sob keys 1 2 3 4 5 E Q T F R C X - exact keys for buttons 1-12 while stealthed (also turns takeover on)")

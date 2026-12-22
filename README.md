@@ -20,7 +20,7 @@ Extract the zip into `World of Warcraft/_forever_/Interface/AddOns/`, so the fol
 |---|---|
 | `/sob` | Open or close the settings window |
 | `/sob config` / `/sob lock` | Setup mode on / off |
-| `/sob page <1-15>` | Which action page the bar uses |
+| `/sob page <1-15>` | Advanced: raw action page (the window names them by action bar) |
 | `/sob scale <0.5-2>` | Bar scale |
 | `/sob rows <1-12>` | Number of rows |
 | `/sob spacing <0-20>` | Space between buttons |
