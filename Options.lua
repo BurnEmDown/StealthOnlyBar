@@ -286,7 +286,7 @@ end
 -- stealth and in Cat Form (confirmed in Forever: GetBonusBarIndexForSlot(73) == 7 while stealthed).
 local FIRST_CHOICE = {
 	ROGUE = { label = "Action Bar 1 - stealth page", hint = "Switches in when you stealth",
-		tip = "The slots Action Bar 1 switches to while you're stealthed. Spells you placed there for stealth show here." },
+		tip = "The slots Action Bar 1 switches to while you're stealthed. The buttons you set up there for stealth show here." },
 	DRUID = { label = "Action Bar 1 - Cat Form page", hint = "Switches in for Cat Form",
 		tip = "The slots Action Bar 1 switches to in Cat Form, where Prowl abilities live." },
 }
@@ -303,7 +303,7 @@ local BAR_PAGES = {
 	{ page = 14, label = "Action Bar 7", prefix = "MULTIACTIONBAR6BUTTON" },
 	{ page = 15, label = "Action Bar 8", prefix = "MULTIACTIONBAR7BUTTON" },
 }
-local MIRROR_TIP = "The same spells as %s: changing one changes both. Tip: hide %s in Edit Mode to keep its slots just for stealth."
+local MIRROR_TIP = "The same buttons as %s: changing one changes both. Tip: hide %s in Edit Mode to keep its slots just for stealth."
 
 local function PageChoices()
 	local _, class = UnitClass("player")
@@ -312,7 +312,7 @@ local function PageChoices()
 	for _, b in ipairs(BAR_PAGES) do
 		-- Bars 2-8 only if this client has them (the Key Bindings screen names them).
 		if not b.prefix or _G["BINDING_NAME_" .. b.prefix .. "1"] then
-			list[#list + 1] = { page = b.page, label = b.label, text = b.label, hint = "Same spells as that bar",
+			list[#list + 1] = { page = b.page, label = b.label, text = b.label, hint = "Same buttons as that bar",
 				tip = MIRROR_TIP:format(b.label, b.label) }
 		end
 	end
@@ -862,10 +862,10 @@ local function Build()
 		function(v) db().showEmpty = v; Changed() end)
 	Divider(bar, -224)
 
-	-- "Spells from": which action bar's slots the stealth bar shows.
+	-- "Buttons from": which action bar's slots the stealth bar shows.
 	local fromLabel = Text(bar, 13, C.text)
 	fromLabel:SetPoint("TOPLEFT", PAD, -240)
-	fromLabel:SetText("Spells from")
+	fromLabel:SetText("Buttons from")
 	local fromHint = Text(bar, 10, C.muted)
 	fromHint:SetPoint("TOPLEFT", fromLabel, "BOTTOMLEFT", 0, -2)
 	fromHint:SetWidth(140)
@@ -877,7 +877,7 @@ local function Build()
 	pageDropdown:HookScript("OnEnter", function(self)
 		local choice = PageChoice(db().page)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Spells from: " .. choice.label, 1, 1, 1)
+		GameTooltip:SetText("Buttons from: " .. choice.label, 1, 1, 1)
 		GameTooltip:AddLine(choice.tip, nil, nil, nil, true)
 		GameTooltip:Show()
 	end)

@@ -1,5 +1,8 @@
 # StealthOnlyBar changelog
 
+## 0.4.11
+- "Spells from" renamed to "Buttons from": action bars hold items and macros too, not just spells.
+
 ## 0.4.10
 - "Action page" (a 1-15 slider) is now "Spells from", a list named by action bar:
   "Action Bar 1 - stealth page" (the default), then Action Bars 1-8. No page numbers, and no
